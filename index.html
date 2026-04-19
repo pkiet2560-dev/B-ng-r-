@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Basketball 2D - Shoot!</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        body { margin: 0; overflow: hidden; background: #87CEEB; font-family: sans-serif; touch-action: none; }
+        canvas { display: block; background: #f0f0f0; }
+        #ui { position: absolute; top: 10px; left: 10px; pointer-events: none; }
+        .stat { font-size: 20px; font-weight: bold; color: #333; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div class="stat">Điểm: <span id="score">0</span></div>
+        <div class="stat" style="font-size: 14px;">Kéo bóng để ném!</div>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let score = 0;
+let isDragging = false;
+
+// Cấu hình vật lý
+const gravity = 0.5;
+const friction = 0.98;
+
+const ball = {
+    x: 100, y: canvas.height - 100,
+    radius: 25,
+    vx: 0, vy: 0,
+    isFlying: false,
+    color: '#FF8C00'
+};
+
+const hoop = {
+    x: canvas.width - 150,
+    y: canvas.height / 2,
+    width: 80,
+    height: 10
+};
+
+// Sự kiện chuột/vuốt
+canvas.addEventListener('mousedown', startDrag);
+canvas.addEventListener('mousemove', drag);
+canvas.addEventListener('mouseup', endDrag);
+canvas.addEventListener('touchstart', e => startDrag(e.touches[0]));
+canvas.addEventListener('touchmove', e => drag(e.touches[0]));
+canvas.addEventListener('touchend', endDrag);
+
+function startDrag(e) {
+    const dist = Math.hypot(e.clientX - ball.x, e.clientY - ball.y);
+    if (dist < ball.radius && !ball.isFlying) {
+        isDragging = true;
+    }
+}
+
+function drag(e) {
+    if (isDragging) {
+        ctx.beginPath();
+        ctx.setLineDash([5, 5]);
+        ctx.moveTo(ball.x, ball.y);
+        ctx.lineTo(e.clientX, e.clientY);
+        ctx.strokeStyle = "rgba(0,0,0,0.3)";
+        ctx.stroke();
+    }
+}
+
+function endDrag(e) {
+    if (isDragging) {
+        let finalX = e.clientX || e.changedTouches[0].clientX;
+        let finalY = e.clientY || e.changedTouches[0].clientY;
+        
+        ball.vx = (ball.x - finalX) * 0.15;
+        ball.vy = (ball.y - finalY) * 0.15;
+        ball.isFlying = true;
+        isDragging = false;
+    }
+}
+
+function resetBall() {
+    ball.isFlying = false;
+    ball.x = 100;
+    ball.y = canvas.height - 100;
+    ball.vx = 0; ball.vy = 0;
+}
+
+function update() {
+    if (ball.isFlying) {
+        ball.vy += gravity;
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+
+        // Va chạm đất
+        if (ball.y + ball.radius > canvas.height) {
+            ball.y = canvas.height - ball.radius;
+            ball.vy *= -0.6; 
+            ball.vx *= friction;
+        }
+
+        // Kiểm tra ghi điểm (vào rổ)
+        if (ball.vy > 0 && 
+            ball.x > hoop.x && ball.x < hoop.x + hoop.width &&
+            ball.y > hoop.y && ball.y < hoop.y + hoop.height) {
+            score++;
+            scoreEl.innerText = score;
+            resetBall();
+        }
+
+        // Ra ngoài màn hình thì reset
+        if (ball.x > canvas.width || ball.x < 0) resetBall();
+    }
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Vẽ rổ
+    ctx.fillStyle = 'red';
+    ctx.fillRect(hoop.x, hoop.y, hoop.width, hoop.height);
+    ctx.fillStyle = 'rgba(255, 0, 0, 0.2)';
+    ctx.fillRect(hoop.x, hoop.y, hoop.width, 60); // Lưới tượng trưng
+
+    // Vẽ bóng
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fillStyle = ball.color;
+    ctx.fill();
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.closePath();
+}
+
+update();
+</script>
+</body>
+</html>
